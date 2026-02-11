@@ -8,7 +8,10 @@ class Dog_api:
     def __init__(self, url):
         self.url = url
         self.cache = {}
-
+    def fetch_breed():
+        url = "https://dog.ceo/api/breeds/list/all"
+        data = requests.get(url).json()['message']
+        return sorted([b.title() for b in data.keys()])
     def fetch_dog(self):
         response = requests.get(self.url)
         data = response.json()
