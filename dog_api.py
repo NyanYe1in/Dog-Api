@@ -10,10 +10,13 @@ class Dog_api:
 
     @staticmethod
     def fetch_breed():
-        url = "https://dog.ceo/api/breeds/list/all"
-        data = requests.get(url).json()['message']
-        return sorted([b.title() for b in data.keys()])
-    
+        try:
+            url = "https://dog.ceo/api/breeds/list/all"
+            data = requests.get(url).json()['message']
+            return sorted([b.title() for b in data.keys()])
+        except:
+            return []
+        
     def fetch_random(self):
         url = "https://dog.ceo/api/breeds/image/random"
         return self._fetch_image(url)
@@ -25,25 +28,29 @@ class Dog_api:
         return self._fetch_image(url,breed)
     
     def _fetch_image(self,url, breed_name = None):
-        response = requests.get(url)
-        data = response.json()
+        try:
+            response = requests.get(url)
+            data = response.json()
 
-        image_url = data["message"]
-       
-        if not breed_name:
-            breed_raw = image_url.split('/breeds/')[1].split('/')[0]
-            breed_name = breed_raw.title().replace('-',' ')
+            image_url = data["message"]
 
-        if image_url in self.cache:
-            return breed_name, self.cache[image_url]
+            if not breed_name:
+                breed_raw = image_url.split('/breeds/')[1].split('/')[0]
+                breed_name = breed_raw.title().replace('-',' ')
 
-        img_data = requests.get(image_url).content
-        image = Image.open(BytesIO(img_data)).resize((300, 300))
-        photo = ImageTk.PhotoImage(image)
+            if image_url in self.cache:
+                return breed_name, self.cache[image_url]
 
-        self.cache[image_url] = photo
-        return breed_name, photo
-     
+            img_data = requests.get(image_url).content
+            image = Image.open(BytesIO(img_data)).resize((300, 300))
+            photo = ImageTk.PhotoImage(image)
+
+            self.cache[image_url] = photo
+            return breed_name, photo
+        except requests.exceptions.RequestException:
+            return "Network Error", None
+        except Exception:
+            return "Unexpected Error", None
 
 
 
@@ -182,9 +189,14 @@ class Ui:
         self.root.after(0, lambda: self.update_ui(breed, photo))
 
     def update_ui(self, breed, photo):
-        self.image_label.config(image=photo)
-        self.image_label.image = photo
-        self.breed_label.config(text=breed)
+        if photo is None:
+            self.image_label.config(image=breed)
+            self.image_label.config(image='')
+        
+        else:
+            self.image_label.config(image= photo)
+            self.image_label.image = photo
+            self.breed_label.config(text=breed)
 
         self.btn.config(state="normal", text="Random Dog")
    
