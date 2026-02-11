@@ -1,0 +1,6 @@
+__pycache__
+controller\__pycache__
+services\__pycache__
+util\__pycache__
+model\__pycache__
+app.log
