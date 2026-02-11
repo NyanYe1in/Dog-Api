@@ -5,58 +5,45 @@ from io import BytesIO
 import threading
 
 class Dog_api:
-    def __init__(self, url):
-        self.url = url
+    def __init__(self):
         self.cache = {}
+
+    @staticmethod
     def fetch_breed():
         url = "https://dog.ceo/api/breeds/list/all"
         data = requests.get(url).json()['message']
         return sorted([b.title() for b in data.keys()])
-    def fetch_dog(self):
-        response = requests.get(self.url)
+    
+    def fetch_random(self):
+        url = "https://dog.ceo/api/breeds/image/random"
+        return self._fetch_image(url)
+    
+    def fetch_by_breed(self,breed):
+        breed_api = breed.lower().replace(' ',"-")
+        url = f'https://dog.ceo/api/breed/{breed_api}/images/random'
+
+        return self._fetch_image(url,breed)
+    
+    def _fetch_image(self,url, breed_name = None):
+        response = requests.get(url)
         data = response.json()
 
         image_url = data["message"]
        
-        breed_raw = image_url.split('/breeds/')[1].split('/')[0]
-        breed_name = breed_raw.title().replace('-',' ')
+        if not breed_name:
+            breed_raw = image_url.split('/breeds/')[1].split('/')[0]
+            breed_name = breed_raw.title().replace('-',' ')
 
         if image_url in self.cache:
-            photo = self.cache[image_url]
+            return breed_name, self.cache[image_url]
 
-        else:
-            img_response = requests.get(image_url)
-            image_data = img_response.content
+        img_data = requests.get(image_url).content
+        image = Image.open(BytesIO(img_data)).resize((300, 300))
+        photo = ImageTk.PhotoImage(image)
 
-            image = Image.open(BytesIO(image_data))
-            image = image.resize((300, 300))
-            photo = ImageTk.PhotoImage(image)
-
-            self.cache[image_url] = photo
-
+        self.cache[image_url] = photo
         return breed_name, photo
-        
-    def image_loader(self, label,text_w,root):
-        
-        def task():
-            breed_name, photo = self.fetch_dog()
-
-            root.after(0, lambda: self._update_ui(label,text_w,breed_name,photo))
-
-        threading.Thread(target= task, daemon= True).start()
-    def _update_ui(self,label,text_w,breed_name,photo):
-        text_w.config(state= 'normal')
-        text_w.delete("1.0", tk.END)
-        
-        text_w.tag_configure("center", justify="center")
-        text_w.insert("1.0", breed_name, "center")
-        
-        text_w.config(state = 'disabled')
-        # load image
-
-        
-        label.config(image=photo)
-        label.image = photo  # keep reference
+     
 
 
 
@@ -66,93 +53,141 @@ class Ui:
     def __init__(self,root):
         self.root = root
         self.root.title("Dog Api")
-        self.root.geometry('1000x500')
+        self.root.geometry('900x500')
+        self.root.configure(bg="#0F172A")
 
-        self.random_url = 'https://dog.ceo/api/breeds/image/random'
-        #self.search_url = f'https://dog.ceo/api/breed/{self.dog}/images/random'
+        self.api = Dog_api()
+        self.breeds = self.api.fetch_breed()
 
-        main_frame = tk.Frame(
-            root,
-            bg = '#000000',
-            bd = 2
-        )
-        main_frame.pack(fill='both',expand= True, padx=2,pady=2)
+        self.build_ui()
+
+    def build_ui(self):
 
         main_container = tk.Frame(
-            main_frame,
-            relief= 'sunken'
+            self.root,
+            bg = '#0F172A'
         )
-        main_container.pack(fill= 'both', expand= True, padx= 3, pady= 3)
+        main_container.pack(fill= 'both', expand= True, padx= 20, pady= 20)
 
         left_panel = tk.Frame(
             main_container,
-            bg = "#FF3B3B",
+            bg = "#111827",
             width= 250,
-            bd = 2
         )
-        left_panel.pack(side= 'left',fill= 'y', padx= 1, pady= 1)
+        left_panel.pack(side= 'left',fill= 'y')
         left_panel.propagate(False)# width htrr pox dr lo tl
 
         tk.Label(
             left_panel,
-            text= "Menu`",
-            font= ("Courier New", 10, "bold"),
-            padx= 10,
-            pady= 1
-        ).pack(fill= 'x')
+            text= "Search Breed",
+            bg="#111827",
+            fg="#E5E7EB",
+            font=("Segoe UI", 11, "bold"),
+ 
+        ).pack(fill= 'x',pady=10)
 
-        search_section = tk.Frame(left_panel, bg = '#2F01FF')
-        search_section.pack(fill= 'x',padx= 4, pady= 4)
-
-        tk.Label(
-            search_section,
-            text= 'SEARCH',
-            font= ('Courier New', 10, 'bold'),
-            bg = '#2F01FF',
-            fg = "#FFFFFF"
-        ).pack(anchor= 'w', pady= (0,5))
-
-        self.search_entry = tk.Entry(search_section,
-                                     font = ("Courier New", 10, 'bold'),
-                                     relief='sunken')
-        self.search_entry.pack(fill='x',pady=5)
-
-        right_panel = tk.Frame(
-            main_container,
-            bg = "#2F01FF"
-
+        self.search_entry = tk.Entry(
+            left_panel,
+            font=("Segoe UI", 10)
         )
-        right_panel.pack(fill='both',expand= True, padx= 2, pady= 2)
-
-        tk.Label(
-            right_panel,
-            text= 'WELCOME TO DOG API',
-            padx= 5,
-            pady = 5
-        ).pack(padx= 1, pady= 1)
-
-        url = Dog_api(self.random_url)
         
-        label = tk.Label(right_panel)
-        label.pack(pady=10)
+        self.search_entry.pack(fill='x', padx=15)
+        self.search_entry.bind('<KeyRelease>',self.on_search)
 
-        text_w = tk.Text(right_panel,
-                         
-                         font= ('Courier New',20,'bold'),
-                         fg = "#FFFFFF",
-                         wrap= 'word',
-                         height= 3,
-                         bg = '#2F01FF',
-                         relief= 'solid',bd=0 )
-        text_w.pack(fill='x',pady = 5)
+        self.listbox= tk.Listbox(left_panel, height= 6,font=("Segoe UI", 10),
+            relief="flat")
+        self.listbox.pack(fill='x',padx=15)
+        self.listbox.bind('<<ListboxSelect>>',self.on_select)
 
-        btn = tk.Button(
+
+        self.btn = tk.Button(
             left_panel,
             text= "Random Dog",
-            command= lambda: url.image_loader(label,text_w,self.root)
+            bg="#38BDF8",
+            fg="#000000",
+            font=("Segoe UI", 10, "bold"),
+            relief="flat",
+            command= self.load_random
         )
-        btn.pack(side= 'left',anchor= 'n',padx=4,pady = 10)
+        self.btn.pack(side= 'left',anchor= 'n',padx=15,pady = 20)
         
+        right_panel = tk.Frame(
+            main_container,
+            bg = "#0F172A"
+
+        )
+        right_panel.pack(fill='both',expand= True, padx= (20,0))
+
+        self.title_label = tk.Label(
+            right_panel,
+            text= 'Dog Explorer',
+            bg="#0F172A",
+            fg="#E5E7EB",
+            font=("Segoe UI", 18, "bold")
+        ).pack(anchor="center")
+
+        
+        
+        self.image_label = tk.Label(right_panel, bg="#0F172A")
+        self.image_label.pack(pady=20)
+
+        self.breed_label = tk.Label(
+            right_panel,
+            bg="#0F172A",
+            fg="white",
+            font=("Segoe UI", 18, "bold")
+        )
+        self.breed_label.pack()
+
+    
+
+    def on_search(self, event):
+        typed = self.search_entry.get().lower()
+
+        self.listbox.delete(0, tk.END)
+
+        for breed in self.breeds:
+            if typed in breed.lower():
+                self.listbox.insert(tk.END, breed)
+
+    def on_select(self, event):
+        if not self.listbox.curselection():
+            return
+
+        breed = self.listbox.get(self.listbox.curselection())
+        self.search_entry.delete(0, tk.END)
+        self.search_entry.insert(0, breed)
+        self.listbox.delete(0, tk.END)
+
+        self.load_breed(breed)
+
+    def load_random(self):
+        self.btn.config(state="disabled", text="Loading...")
+        threading.Thread(target=self._load_random_task, daemon=True).start()
+
+    def load_breed(self, breed):
+        self.btn.config(state="disabled", text="Loading...")
+        threading.Thread(
+            target=self._load_breed_task,
+            args=(breed,),
+            daemon=True
+        ).start()
+
+    def _load_random_task(self):
+        breed, photo = self.api.fetch_random()
+        self.root.after(0, lambda: self.update_ui(breed, photo))
+
+    def _load_breed_task(self, breed):
+        breed, photo = self.api.fetch_by_breed(breed)
+        self.root.after(0, lambda: self.update_ui(breed, photo))
+
+    def update_ui(self, breed, photo):
+        self.image_label.config(image=photo)
+        self.image_label.image = photo
+        self.breed_label.config(text=breed)
+
+        self.btn.config(state="normal", text="Random Dog")
+   
 def main():
     root = tk.Tk()
     Ui(root)
