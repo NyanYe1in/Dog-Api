@@ -1,5 +1,5 @@
 import tkinter as tk
-import controller
+import controller.controller as controller
 def main():
     root = tk.Tk()
     controller.DogController(root)
